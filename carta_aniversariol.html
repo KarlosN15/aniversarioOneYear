@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carta de Aniversario</title>
+
+  <!-- Fuentes -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap"
+    rel="stylesheet">
+
+  <!-- Librerías para generar el PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    /* =========================================================================
+       ESTILOS GLOBALES
+       ========================================================================= */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: #fdf8f0;
+      background-image: radial-gradient(#e6d5c3 1px, transparent 1px);
+      background-size: 20px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      font-family: 'Caveat', cursive;
+      overflow-x: hidden;
+      color: #4a3028;
+    }
+
+    /* =========================================================================
+       PANTALLA DE SOBRE (BIENVENIDA)
+       ========================================================================= */
+    #welcome-screen {
+      position: fixed;
+      inset: 0;
+      background: #fdf8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      z-index: 100;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+      background-image: radial-gradient(#e6d5c3 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    .envelope {
+      position: relative;
+      width: 300px;
+      height: 200px;
+      background: #e6cec1;
+      border-radius: 8px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease;
+      border-bottom: 2px solid #dcaea0;
+      border-right: 2px solid #dcaea0;
+    }
+
+    .envelope:hover {
+      transform: translateY(-5px) scale(1.03);
+    }
+
+    .envelope::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border: 4px dashed rgba(255, 255, 255, 0.4);
+      border-radius: 8px;
+      margin: 8px;
+      pointer-events: none;
+    }
+
+    .envelope-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      color: #794d40;
+      background: #fff;
+      padding: 10px 25px;
+      border-radius: 25px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+      animation: pulseMe 2.5s infinite;
+      text-align: center;
+    }
+
+    @keyframes pulseMe {
+
+      0%,
+      100% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.05);
+      }
+    }
+
+    .open-anim {
+      animation: openEnvelope 1.2s forwards cubic-bezier(0.5, 0, 0.1, 1);
+    }
+
+    @keyframes openEnvelope {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      40% {
+        transform: scale(1.1);
+        opacity: 1;
+      }
+
+      100% {
+        transform: scale(0.6) translateY(-400px);
+        opacity: 0;
+      }
+    }
+
+    /* =========================================================================
+       PETALOS FLOTANTES
+       ========================================================================= */
+    .petal {
+      position: fixed;
+      top: -40px;
+      pointer-events: none;
+      font-size: 1.2rem;
+      opacity: 0;
+      animation: falling linear infinite;
+      z-index: 0;
+      color: #e58c8c;
+    }
+
+    @keyframes falling {
+      0% {
+        opacity: 0;
+        transform: translateY(0) translateX(0) rotate(0deg);
+      }
+
+      10% {
+        opacity: 0.8;
+      }
+
+      80% {
+        opacity: 0.6;
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateY(105vh) translateX(50px) rotate(360deg);
+      }
+    }
+
+    /* =========================================================================
+       CONTENEDOR DE LA CARTA
+       ========================================================================= */
+    .page-container {
+      display: none;
+      /* Oculto hasta abrir el sobre */
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      padding: 3rem 1rem 4rem;
+    }
+
+    .page {
+      background: #fffdfa;
+      width: 100%;
+      max-width: 540px;
+      padding: clamp(2rem, 6vw, 4rem) clamp(1.5rem, 5vw, 3rem);
+      border-radius: 6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+      position: relative;
+      z-index: 1;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      /* Base state definition */
+      animation: pageIn 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes pageIn {
+      from {
+        opacity: 0;
+        transform: translateY(40px) scale(0.98);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    /* Cintas Adhesivas */
+    .tape {
+      position: absolute;
+      width: clamp(50px, 12vw, 80px);
+      height: 25px;
+      background: rgba(255, 220, 100, 0.6);
+      border-radius: 3px;
+      backdrop-filter: blur(2px);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      opacity: 1;
+    }
+
+    .tape-tl {
+      top: -12px;
+      left: clamp(20px, 8vw, 40px);
+      transform: rotate(-4deg);
+      animation: tapeDrop 0.5s 0.6s ease both;
+    }
+
+    .tape-tr {
+      top: -10px;
+      right: clamp(20px, 8vw, 60px);
+      transform: rotate(5deg);
+      background: rgba(255, 180, 180, 0.6);
+      animation: tapeDrop 0.5s 0.7s ease both;
+    }
+
+    @keyframes tapeDrop {
+      from {
+        opacity: 0;
+        transform: translateY(-10px) rotate(-3deg) scale(1.1);
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* Estilos del Contenido de la Carta */
+    .header {
+      text-align: center;
+      margin-bottom: 2rem;
+      opacity: 1;
+      transform: translateY(0);
+      animation: fadeUp 0.8s 0.8s ease both;
+    }
+
+    .date-badge {
+      display: inline-block;
+      background: #f4dcd6;
+      color: #8c5040;
+      font-size: clamp(12px, 3vw, 14px);
+      font-family: 'Playfair Display', serif;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 6px 20px;
+      border-radius: 25px;
+      margin-bottom: 1rem;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    }
+
+    .title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 6vw, 2.6rem);
+      font-weight: 700;
+      color: #3d2b1f;
+      line-height: 1.2;
+      margin-bottom: 0.3rem;
+    }
+
+    .subtitle {
+      font-size: clamp(1.2rem, 4vw, 1.5rem);
+      color: #b07060;
+    }
+
+    /* =========================================================================
+       SECCIÓN DE FOTOS (Click para subir)
+       ========================================================================= */
+    .photo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(12px, 3vw, 20px);
+      margin-bottom: 2rem;
+    }
+
+    .photo-slot {
+      background: #f4eae0;
+      border-radius: 4px;
+      padding: 8px 8px 30px 8px;
+      /* Polaroid estilo */
+      position: relative;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.05);
+      cursor: pointer;
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+      opacity: 1;
+      transform: rotate(var(--end-rot));
+      animation: photoIn 0.6s ease both;
+    }
+
+    .photo-slot:nth-child(1) {
+      --end-rot: -2deg;
+      animation-delay: 1.0s;
+    }
+
+    .photo-slot:nth-child(2) {
+      --end-rot: 1.5deg;
+      animation-delay: 1.1s;
+    }
+
+    .photo-slot:nth-child(3) {
+      --end-rot: 2.5deg;
+      animation-delay: 1.2s;
+    }
+
+    .photo-slot:nth-child(4) {
+      --end-rot: -1.5deg;
+      animation-delay: 1.3s;
+    }
+
+    .photo-slot:hover {
+      transform: rotate(0deg) scale(1.08) !important;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.18);
+      z-index: 10;
+    }
+
+    .photo-img {
+      width: 100%;
+      aspect-ratio: 1/1;
+      background: #e6d8cb;
+      border-radius: 3px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background-size: cover;
+      background-position: center;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.05);
+    }
+
+    .photo-img .icon {
+      font-size: 2rem;
+      margin-bottom: 5px;
+      opacity: 0.5;
+      color: #8c7365;
+    }
+
+    .photo-img .label {
+      font-size: 0.95rem;
+      color: #8c7365;
+      font-family: 'Caveat', cursive;
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    .photo-caption {
+      position: absolute;
+      bottom: 6px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 1.1rem;
+      color: #795e54;
+    }
+
+    @keyframes photoIn {
+      from {
+        opacity: 0;
+        transform: scale(0.8) rotate(0deg);
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1) rotate(var(--end-rot));
+      }
+    }
+
+    /* =========================================================================
+       TEXTO DE LA CARTA
+       ========================================================================= */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin: 1.5rem 0;
+      opacity: 1;
+      transform: translateY(0);
+      animation: fadeUp 0.6s 1.5s ease both;
+    }
+
+    .divider-line {
+      flex: 1;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, #dfbea9, transparent);
+      border-radius: 5px;
+    }
+
+    .divider-heart {
+      color: #d67a7a;
+      font-size: 1.2rem;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .message {
+      font-size: clamp(1.3rem, 4vw, 1.5rem);
+      color: #4a3028;
+      line-height: 1.6;
+      padding: 0 1rem;
+      text-align: left;
+      opacity: 1;
+      transform: translateY(0);
+      animation: fadeUp 0.6s 1.6s ease both;
+    }
+
+    .message .highlight {
+      color: #b05040;
+      font-weight: 700;
+      font-size: 1.1em;
+    }
+
+    /* Efecto de Escritura de la Carta */
+    .letter-char {
+      display: inline;
+      opacity: 1;
+      animation: charIn 0.05s both;
+    }
+
+    @keyframes charIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    .signature {
+      text-align: right;
+      margin-top: 2.5rem;
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: clamp(1.3rem, 3.5vw, 1.6rem);
+      color: #8a5040;
+      padding-right: 1.5rem;
+      opacity: 1;
+      transform: translateY(0);
+      animation: fadeUp 0.6s 1.8s ease both;
+    }
+
+    .hearts-row {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 2rem;
+      opacity: 1;
+      transform: translateY(0);
+      animation: fadeUp 0.6s 2s ease both;
+    }
+
+    .hearts-row span {
+      font-size: 1.4rem;
+      color: #d67a7a;
+      animation: heartbeat 1.5s ease-in-out infinite;
+    }
+
+    .hearts-row span:nth-child(2) {
+      animation-delay: 0.3s;
+    }
+
+    .hearts-row span:nth-child(3) {
+      animation-delay: 0.6s;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes heartbeat {
+
+      0%,
+      100% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.4);
+      }
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.45);
+      }
+    }
+
+    /* Esquinas Decorativas */
+    .deco-corner {
+      position: absolute;
+      font-size: 1.8rem;
+      opacity: 0.3;
+      color: #a16854;
+      pointer-events: none;
+    }
+
+    .deco-bl {
+      bottom: 20px;
+      left: 20px;
+    }
+
+    .deco-br {
+      bottom: 20px;
+      right: 20px;
+      transform: scaleX(-1);
+    }
+
+    /* =========================================================================
+       BOTONES Y CONTROLES (No aparecen en PDF)
+       ========================================================================= */
+    .btn-container {
+      margin-top: 3rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      z-index: 10;
+      opacity: 1;
+      animation: fadeUp 0.6s 2.2s ease both;
+    }
+
+    button {
+      background: #c06050;
+      color: white;
+      border: none;
+      padding: 0.8rem 1.8rem;
+      border-radius: 30px;
+      font-family: 'Caveat', cursive;
+      font-size: 1.3rem;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(192, 96, 80, 0.3);
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button:hover {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 8px 25px rgba(192, 96, 80, 0.4);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.loading {
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    #btnPlay {
+      background: #b88d6d;
+      box-shadow: 0 4px 15px rgba(184, 141, 109, 0.3);
+    }
+
+    #btnPlay:hover {
+      box-shadow: 0 8px 25px rgba(184, 141, 109, 0.4);
+    }
+
+    /* =========================================================================
+       MODO PDF: Pausar y resetear animaciones para una captura perfecta
+       ========================================================================= */
+    .pdf-mode * {
+      /* Eliminamos animaciones y transiciones para que el estado base 
+         (que es el estado final deseado gracias a como estructure el CSS) 
+         quede plasmado de manera prístina. */
+      animation-name: none !important;
+      animation-duration: 0s !important;
+      transition: none !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+
+    /* Ajustes específicos para html2canvas si es necesario */
+    .pdf-mode .page {
+      box-shadow: none;
+      border-radius: 0;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Input oculto para subir imágenes -->
+  <input type="file" id="fileInput" accept="image/*" style="display: none;">
+
+  <!-- Reproductor de Audio -->
+  <!-- Usamos una base gratuita pública para la música romántica, se puede cambiar luego el SRC -->
+  <audio id="bgMusic" loop>
+    <source src="musica.mp3" type="audio/mpeg">
+  </audio>
+
+  <!-- PANTALLA DE INICIO (SOBRE) -->
+  <div id="welcome-screen">
+    <div class="envelope" onclick="openLetter()">
+      <div class="envelope-text">💌 Para ti...<br><span
+          style="font-size: 1rem; font-family:'Caveat', cursive; opacity:0.8;">(haz clic para abrir)</span></div>
+    </div>
+  </div>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <div class="page-container" id="pageContainer">
+
+    <div class="page" id="carta">
+      <div class="tape tape-tl"></div>
+      <div class="tape tape-tr"></div>
+
+      <div class="header">
+        <div class="date-badge">1 año juntos</div>
+        <div class="title">Para Denise</div>
+        <div class="subtitle">con todo mi amor, Karlos 🌸</div>
+      </div>
+
+      <!-- FOTOS INTERACTIVAS -->
+      <div class="photo-grid">
+        <!-- Foto 1 -->
+        <div class="photo-slot">
+          <div class="photo-img" style="background-image: url('foto1.jpg');">
+            <!-- Si no encuentra 'foto1.jpg', se muestra esto de fondo -->
+            <div class="icon" style="opacity: 0.1;">📷</div>
+          </div>
+          <div class="photo-caption">nuestra foto 1</div>
+        </div>
+        <!-- Foto 2 -->
+        <div class="photo-slot">
+          <div class="photo-img" style="background-image: url('foto2.jpg');">
+            <div class="icon" style="opacity: 0.1;">📷</div>
+          </div>
+          <div class="photo-caption">nuestra foto 2</div>
+        </div>
+        <!-- Foto 3 -->
+        <div class="photo-slot">
+          <div class="photo-img" style="background-image: url('foto3.jpg');">
+            <div class="icon" style="opacity: 0.1;">📷</div>
+          </div>
+          <div class="photo-caption">nuestra foto 3</div>
+        </div>
+        <!-- Foto 4 -->
+        <div class="photo-slot">
+          <div class="photo-img" style="background-image: url('foto4.jpg');">
+            <div class="icon" style="opacity: 0.1;">📷</div>
+          </div>
+          <div class="photo-caption">nuestra foto 4</div>
+        </div>
+      </div>
+
+      <div class="divider">
+        <div class="divider-line"></div>
+        <div class="divider-heart">♥</div>
+        <div class="divider-line"></div>
+      </div>
+
+      <div class="message" id="msg">
+        <span class="highlight">Para la mujer que cambió mi mundo:</span><br><br>
+        Gracias por cada sonrisa, por cada abrazo y por estar a mi lado este año. Eres el regalo más bonito que la vida
+        me ha dado y mi mayor alegría es saber que lo nuestro sera por siempre.<br><br>
+        Con todo mi amor, siempre.<br><br>
+        Me encanta la vida que estamos armando y, sobre todo, me encanta que seas tú quien está a mi lado, espero y
+        estemos juntos por siempre y formemos una bella y hermosa familia como lo deseamos,<br><br>
+        <span class="highlight">Te amo más de lo que puedo decir con palabras ❤️</span>
+      </div>
+
+      <div class="signature">— Karlos</div>
+
+      <div class="hearts-row">
+        <span>♥</span>
+        <span>♥</span>
+        <span>♥</span>
+      </div>
+
+      <div class="deco-corner deco-bl">✿</div>
+      <div class="deco-corner deco-br">✿</div>
+    </div>
+
+    <!-- BOTONES FUERA DE LA CARTA PARA NO APARECER EN PDF -->
+    <div class="btn-container">
+      <button id="btnPlay" onclick="toggleMusic()">🎵 Reproducir Música</button>
+      <button class="btn-download" id="btnPDF" onclick="downloadPDF()">💾 Descargar en PDF</button>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. SISTEMA DE PÉTALOS
+    // =========================================================================
+    const symbols = ['♥', '❤', '✿', '♡', '✦'];
+
+    function spawnPetal() {
+      const el = document.createElement('div');
+      el.className = 'petal';
+      el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+      el.style.left = Math.random() * 100 + 'vw';
+      el.style.animationDelay = (Math.random() * 2) + 's';
+      el.style.animationDuration = (5 + Math.random() * 5) + 's';
+      el.style.fontSize = (0.7 + Math.random() * 0.8) + 'rem';
+      document.body.appendChild(el);
+
+      // Limpiar después de caer
+      setTimeout(() => el.remove(), 12000);
+    }
+
+    // Crear pétalos cada cierto tiempo
+    setInterval(spawnPetal, 900);
+    spawnPetal(); spawnPetal(); spawnPetal(); // Iniciales
+
+    // =========================================================================
+    // 2. APERTURA DE SOBRE Y REVELADO DE TEXTO
+    // =========================================================================
+    function openLetter() {
+      const ws = document.getElementById('welcome-screen');
+      const pc = document.getElementById('pageContainer');
+
+      // Animamos el click en el sobre
+      ws.querySelector('.envelope').classList.add('open-anim');
+
+      // Reproducimos música automáticamente si es posible
+      const btnPlay = document.getElementById('btnPlay');
+      audio.play().then(() => {
+        musicPlaying = true;
+        btnPlay.innerHTML = '⏸ Pausar Música';
+      }).catch(e => {
+        console.log("Auto-play denegado por el navegador.");
+      });
+
+      // Ocultar pantalla de bienvenida y mostrar la carta
+      setTimeout(() => {
+        ws.style.opacity = '0';
+        setTimeout(() => {
+          ws.style.display = 'none';
+          pc.style.display = 'flex';
+          startLetterReveal();
+        }, 800);
+      }, 1000);
+    }
+
+    // Efecto de escribir el texto letra por letra
+    function startLetterReveal() {
+      const msg = document.getElementById('msg');
+      let delay = 0;
+
+      function revealNode(node) {
+        if (node.nodeType === 3) { // Nodo de texto
+          const text = node.textContent;
+          if (!text.trim()) return;
+          const frag = document.createDocumentFragment();
+
+          for (let i = 0; i < text.length; i++) {
+            const s = document.createElement('span');
+            s.className = 'letter-char';
+            s.textContent = text[i];
+            // Start the reveal animation right after the page drop & photo animations finish
+            s.style.animationDelay = (2.2 + delay * 0.035) + 's';
+            frag.appendChild(s);
+            delay++;
+          }
+          node.parentNode.replaceChild(frag, node);
+        } else {
+          [...node.childNodes].forEach(revealNode);
+        }
+      }
+      [...msg.childNodes].forEach(revealNode);
+    }
+
+    // =========================================================================
+    // 3. REPRODUCTOR DE MÚSICA
+    // =========================================================================
+    const audio = document.getElementById('bgMusic');
+    audio.volume = 0.5;
+    let musicPlaying = false;
+
+    function toggleMusic() {
+      const btn = document.getElementById('btnPlay');
+      if (musicPlaying) {
+        audio.pause();
+        btn.innerHTML = '🎵 Reproducir Música';
+      } else {
+        audio.play();
+        btn.innerHTML = '⏸ Pausar Música';
+      }
+      musicPlaying = !musicPlaying;
+    }
+
+    // =========================================================================
+    // 4. SUBIDA DE IMÁGENES AL HACER CLICK
+    // =========================================================================
+    const fileInput = document.getElementById('fileInput');
+    let currentSlotImg = null;
+
+    document.querySelectorAll('.photo-slot').forEach(slot => {
+      slot.addEventListener('click', () => {
+        currentSlotImg = slot.querySelector('.photo-img');
+        fileInput.click();
+      });
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          // Vaciar ícono y texto predeterminado
+          currentSlotImg.innerHTML = '';
+          // Establecer imagen de fondo usando DataURL de manera local
+          currentSlotImg.style.backgroundImage = `url(${event.target.result})`;
+        };
+        reader.readAsDataURL(file);
+      }
+      // Resetear para permitir subir la misma foto múltiples veces si se requiere
+      fileInput.value = '';
+    });
+
+    // =========================================================================
+    // 5. DESCARGA EN PDF (SIN ERRORES Y OPTIMIZADA)
+    // =========================================================================
+    async function downloadPDF() {
+      const btn = document.getElementById('btnPDF');
+      btn.classList.add('loading');
+      btn.innerHTML = '⏳ Generando PDF, por favor espera...';
+
+      const uiElements = document.querySelectorAll('.petal, .btn-container');
+
+      try {
+        // Pausar animaciones y forzar opacity 1
+        document.body.classList.add('pdf-mode');
+        // Ocultar lo que no deba salir impreso (pétalos y botones)
+        uiElements.forEach(e => e.style.display = 'none');
+
+        // Esperar a que el navegador procese los estilos
+        await new Promise(r => setTimeout(r, 200));
+        await document.fonts.ready;
+
+        const carta = document.getElementById('carta');
+
+        // html2canvas config
+        const canvas = await html2canvas(carta, {
+          scale: 2, // Mejor resolución en el PDF
+          useCORS: true,
+          backgroundColor: '#fffdfa',
+          logging: false
+        });
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        const { jsPDF } = window.jspdf;
+
+        // PDF config
+        const pdf = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        const ratio = canvas.width / canvas.height;
+
+        let imgWidth = pdfWidth - 10; // Margen de 5mm por lado
+        let imgHeight = imgWidth / ratio;
+
+        // Evitar que se desborde el contenido
+        if (imgHeight > pdfHeight - 20) {
+          imgHeight = pdfHeight - 20;
+          imgWidth = imgHeight * ratio;
+        }
+
+        // Centrar imagen
+        const x = (pdfWidth - imgWidth) / 2;
+        const y = (pdfHeight - imgHeight) / 2;
+
+        pdf.setFillColor(255, 253, 250);
+        pdf.rect(0, 0, pdfWidth, pdfHeight, 'F');
+        pdf.addImage(imgData, 'JPEG', x, y, imgWidth, imgHeight);
+
+        pdf.save('Nuestra_Carta_De_Aniversario.pdf');
+
+      } catch (error) {
+        console.error("Error generating PDF:", error);
+        alert('Ocurrió un error al procesar el PDF, por favor intenta de nuevo.');
+      } finally {
+        // Restaurar estado visual normal
+        document.body.classList.remove('pdf-mode');
+        uiElements.forEach(e => e.style.display = '');
+        btn.classList.remove('loading');
+        btn.innerHTML = '💾 Descargar en PDF';
+      }
+    }
+  </script>
+</body>
+
+</html>
